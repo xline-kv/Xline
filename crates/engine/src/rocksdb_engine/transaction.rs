@@ -181,12 +181,14 @@ impl StorageOps for RocksTransaction<'_> {
 #[allow(clippy::unwrap_used, clippy::unwrap_in_result)] // txn is always `Some`
 impl TransactionApi for RocksTransaction<'_> {
     fn commit(self) -> Result<(), EngineError> {
+        self.txn.lock().take().unwrap().commit()?;
+
         let _ignore = self.engine_size.fetch_add(
             self.txn_size.load(Ordering::Relaxed).numeric_cast(),
             Ordering::Relaxed,
         );
 
-        self.txn.lock().take().unwrap().commit().map_err(Into::into)
+        Ok(())
     }
 
     fn rollback(&self) -> Result<(), EngineError> {

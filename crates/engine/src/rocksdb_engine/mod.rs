@@ -729,6 +729,7 @@ mod test {
     use test_macros::abort_on_panic;
 
     use super::*;
+    use crate::api::transaction_api::TransactionApi;
 
     static TEST_TABLES: [&str; 3] = ["t1", "t2", "t3"];
     #[tokio::test]
@@ -777,5 +778,31 @@ mod test {
         let size2 = engine.file_size().unwrap();
         assert!(size2 > size1);
         dir.close().unwrap();
+    }
+
+    #[test]
+    fn failed_commit_does_not_increase_estimated_size() {
+        let dir = TempDir::new().unwrap();
+        let engine = RocksEngine::new(dir.path(), &TEST_TABLES).unwrap();
+        let first = engine.transaction();
+        let second = engine.transaction();
+
+        first
+            .write(
+                WriteOperation::new_put("t1", "key".into(), "first".into()),
+                false,
+            )
+            .unwrap();
+        second
+            .write(
+                WriteOperation::new_put("t1", "key".into(), "second".into()),
+                false,
+            )
+            .unwrap();
+
+        first.commit().unwrap();
+        let size = engine.estimated_file_size();
+        assert!(second.commit().is_err());
+        assert_eq!(engine.estimated_file_size(), size);
     }
 }
