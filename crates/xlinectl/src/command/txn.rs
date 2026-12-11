@@ -135,19 +135,18 @@ fn parse_op_line(line: &str) -> Result<TxnOp> {
     let args =
         shlex::split(line).ok_or_else(|| anyhow!(format!("parse op failed in: `{line}`")))?;
 
-    #[allow(clippy::indexing_slicing)] // there should be at least one argument
-    match args[0].as_str() {
-        "put" => {
+    match args.first().map(String::as_str) {
+        Some("put") => {
             let matches = put_cmd.try_get_matches_from(args.clone())?;
             let req = put::build_request(&matches);
             Ok(TxnOp::put(req.0, req.1, Some(req.2)))
         }
-        "get" => {
+        Some("get") => {
             let matches = get_cmd.try_get_matches_from(args.clone())?;
             let req = get::build_request(&matches);
             Ok(TxnOp::range(req.0, Some(req.1)))
         }
-        "delete" => {
+        Some("delete") => {
             let matches = delete_cmd.try_get_matches_from(args.clone())?;
             let req = delete::build_request(&matches);
             Ok(TxnOp::delete(req.0, Some(req.1)))
@@ -200,5 +199,11 @@ mod tests {
             parse_op_line(r"get key1 --from_key").unwrap(),
             TxnOp::range("key1", Some(RangeOptions::default().with_from_key()))
         );
+    }
+
+    #[test]
+    fn parse_op_without_command_returns_error() {
+        assert!(parse_op_line(" \t").is_err());
+        assert!(parse_op_line("# comment").is_err());
     }
 }
